@@ -8,10 +8,10 @@ Segue a seção 3 do [ENTREGA2.md](ENTREGA2.md#3-convenções): os testes confer
 
 | Item | Issue | Resultado | Status |
 |---|---|---|---|
-| Testes unitários | #97 (de #67) | `RecebimentoServiceTest`: 27 → 38 testes, todos verdes, as 9 dependências isoladas com Mockito | FEITO |
-| Integração | #98 (de #69) | `RecebimentoServiceIntegrationTest`: Spring + MySQL do Docker, 4/4 verdes | FEITO |
+| Testes unitários | #97 (de #67) | `RecebimentoServiceTest`: 27 → 42 testes, todos verdes, as 9 dependências isoladas com Mockito | FEITO |
+| Integração | #98 (de #69) | `RecebimentoServiceIntegrationTest`: Spring + MySQL do Docker, 6/6 verdes | FEITO |
 | Sistema / E2E | #99 (de #73) | `PessoaCadastroE2EIT`: Selenium, 2/2 verdes | FEITO |
-| Técnicas funcional, estrutural e baseada em defeitos | #100 (de #74) | funcional abaixo; JaCoCo **36/36 arestas = 100%**; PIT **46/47 = 98%** | FEITO |
+| Técnicas funcional, estrutural e baseada em defeitos | #100 (de #74) | funcional abaixo; JaCoCo **36/36 arestas = 100%**; PIT **44/45 = 98%** | FEITO |
 | SonarQube | #101 (de #75) | 33 issues → 0 (7h06min → 0), prints e tabela em [metricas/sonar/RecebimentoService-issues.md](../metricas/sonar/RecebimentoService-issues.md) | FEITO |
 | Defeitos | #13, #14, #27, #102, #103, #104 | reproduzidos em RED e corrigidos | FEITO |
 
@@ -21,14 +21,26 @@ Antes da correção, 7 testes falhavam (6 unitários e 1 de integração), e o E
 
 | Issue | Defeito | Teste | Correção |
 |---|---|---|---|
-| #13 | título `null` gera `NullPointerException` (`codtitulo == 0` desempacota antes do `== null`) | `testReceberTituloNulo` | ordem invertida: `codtitulo == null \|\| codtitulo == 0` |
+| #13 | título `null` gera `NullPointerException` (`codtitulo == 0` desempacota antes do `== null`) | `testReceberTituloNulo` | ordem invertida (`codtitulo == null \|\| codtitulo == 0`) e validação antes de `titulos.busca` |
 | #14 | mesmo cliente rejeitado quando os `Long` são objetos diferentes (`!=` compara referência) | `testAbrirRecebimentoMesmoClienteIdsDistintos` | `equals` |
 | #102 | recebimento ou título inexistente gera `NoSuchElementException` | `testReceberRecebimentoInexistente`, `testReceberTituloInexistente` | `orElseThrow` com "Recebimento não encontrado" / "Título não encontrado" |
 | #103 | sem caixa aberto, as parcelas são quitadas e só depois estoura `NoSuchElementException` | `testReceberDinheiroSemCaixaAberto`, `recebimentoEmDinheiroSemCaixaAbertoNaoQuitaParcelas` | caixa conferido antes de quitar, mensagem "Nenhum caixa aberto" |
 | #104 | valor acima do saldo atual das parcelas entra inteiro no caixa sem quitar nada | `testReceberValorMaiorQueSaldoDasParcelas` | valor também comparado com o saldo atual das parcelas |
-| #27 | data de nascimento salva errada: o datepicker usa `yyyy/mm/dd` e o servidor faz parse leniente com `dd/MM/yyyy` | `cadastraPessoaPelaInterface` (E2E) | `pessoa/form.html` com `dd/mm/yyyy`; `PessoaService` com `setLenient(false)` e a mensagem "Data de nascimento inválida, informe no formato dd/mm/aaaa" |
+| #27 | data de nascimento salva errada: o datepicker usa `yyyy/mm/dd` e o servidor faz parse leniente com `dd/MM/yyyy` | `cadastraPessoaPelaInterface` (E2E) | `pessoa/form.html` com `dd/mm/yyyy`; `PessoaService` com `LocalDate.parse` estrito e a mensagem "Data de nascimento inválida, informe no formato dd/mm/aaaa" |
 
 O `testReceberFalhaNaParcela`, da Entrega 1, foi ajustado: ele supunha que o caixa só era consultado depois das parcelas, ordem que a correção da #103 inverte.
+
+### Ajustes da revisão do PR #96
+
+A revisão apontou três falhas na primeira versão da correção. Os testes foram escritos antes do ajuste e falharam (9 de 52), depois ficaram verdes.
+
+| Ponto | Falha | Ajuste | Testes |
+|---|---|---|---|
+| Título nulo | `titulos.busca(null)` rodava antes da validação, e o repositório real respondia "The given id must not be null!". O mock escondia isso | título validado antes de qualquer busca | `testReceberTituloNulo`, `testReceberTituloZero`, `tituloNuloMostraAMensagemDeValidacao` (integração) |
+| Arredondamento | saldo bruto de 49,996 aceitava 50,00 e lançava 50,00, mas abatia só 49,996 | valor recebido e saldo de cada parcela passam por `emCentavos` na abertura, na validação, na quitação e no lançamento | `testReceberTotalAbatidoIgualAoValorLancado`, `testReceberVariasParcelasComFracaoDeCentavo`, `testReceberValorRecebidoComFracaoDeCentavo`, `testAbrirRecebimentoSomaParcelasEmCentavos`, `saldoComFracaoDeCentavoAbateOMesmoValorLancado` (integração) |
+| Data de nascimento | `SimpleDateFormat.parse(String)` ignora o que sobra no fim e aceitava `15/01/2000abc`, mesmo com `setLenient(false)` | `LocalDate.parse` com `dd/MM/uuuu` e `ResolverStyle.STRICT`, que valida a entrada inteira | `PessoaServiceTest` (4 testes: válida, com sufixo, inexistente e nula) |
+
+Com a soma em centavos, o total do recebimento pode diferir da soma bruta: 3 parcelas de 33,334 dão 99,99, que é o que dá para abater, e não 100,00.
 
 Achado lateral, que não está na classe: `Aplicacao.getInstancia()` guarda para sempre o usuário da primeira chamada. Na primeira versão da correção ele trocou o usuário do lançamento, e o `testReceberDinheiro` pegou o erro. A `RecebimentoService` continua com `new Aplicacao()`, como no original. É uma causa provável da #19.
 
@@ -50,13 +62,17 @@ Achado lateral, que não está na classe: `Aplicacao.getInstancia()` guarda para
 | `testReceberLancamentoReferenciaORecebimento` | a observação do lançamento de caixa cita o recebimento |
 | `testReceberParcelaSemSaldoNaoConsomeValor` | parcela com saldo zero não consome o valor recebido |
 | `testAbrirRecebimentoClienteNaoEncontradoComParcelaValida` | cliente inexistente com parcela válida |
+| `testReceberTotalAbatidoIgualAoValorLancado` | saldo de 49,996 recebido com 50,00: abatido = lançado = 50,00 |
+| `testReceberVariasParcelasComFracaoDeCentavo` | duas parcelas de 49,996 recebem 50,00 cada |
+| `testReceberValorRecebidoComFracaoDeCentavo` | 30,004 é abatido e lançado como 30,00 |
+| `testAbrirRecebimentoSomaParcelasEmCentavos` | total da abertura soma as parcelas já em centavos |
 | `testAbrirRecebimentoSegundaParcelaQuitada` | a validação de parcela quitada vale para qualquer posição da lista |
 
 ```sh
 docker compose run --rm --no-deps pdv-app mvn -Dtest=RecebimentoServiceTest test
 ```
 
-Resultado: **38 testes, 0 falhas, 0 erros**.
+Resultado: **42 testes, 0 falhas, 0 erros**.
 
 ## Técnica funcional
 
@@ -115,7 +131,7 @@ docker compose run --rm --no-deps pdv-app grep RecebimentoService, target/site/j
 | Estado | Linha do `jacoco.csv` | Arestas |
 |---|---|---|
 | Testes novos, código original | `RecebimentoService,9,452,1,33,3,88,1,20,0,4` | 33/34 = 97% |
-| Depois da correção | `RecebimentoService,0,506,0,36,0,102,0,31,0,13` | **36/36 = 100%** |
+| Depois da correção e da revisão | `RecebimentoService,0,498,0,36,0,100,0,31,0,13` | **36/36 = 100%** |
 
 No código original, a aresta que faltava era o lado verdadeiro de `codtitulo == null`, inalcançável por causa da #13. A meta era 80%.
 
@@ -127,7 +143,7 @@ No código original, a aresta que faltava era o lado verdadeiro de `codtitulo ==
 docker compose run --rm --no-deps pdv-app mvn test-compile pitest:mutationCoverage "-DtimestampedReports=false"
 ```
 
-Resultado de `RecebimentoService`: 47 mutantes, **46 mortos = 98%**, nenhum sem cobertura, linhas 102/102. Print em [metricas/pit/escore-de-mutacao.png](../metricas/pit/escore-de-mutacao.png).
+Resultado de `RecebimentoService`: 45 mutantes, **44 mortos = 98%**, nenhum sem cobertura, linhas 100/100. Print em [metricas/pit/escore-de-mutacao.png](../metricas/pit/escore-de-mutacao.png).
 
 O único sobrevivente é o `<` → `<=` em `i < listParcelas.size()`, no `quitaParcelas`. Ele é equivalente: como o valor recebido nunca passa do saldo das parcelas (#104), o valor acaba antes de o índice sair da lista.
 
@@ -143,13 +159,15 @@ No código original, a primeira medição foi 36/39 (92%). O mutante desse mesmo
 | `recebeParcialQuitaPrimeiraParcelaEAbateNaSegunda` | R$ 70 quita a 1ª e deixa R$ 30 na 2ª |
 | `recebimentoProcessadoNaoPodeSerRemovido` | remoção bloqueada depois de processar |
 | `recebimentoEmDinheiroSemCaixaAbertoNaoQuitaParcelas` | sem caixa, "Nenhum caixa aberto" e nada quitado (#103; pulado se o banco já tiver caixa aberto) |
+| `tituloNuloMostraAMensagemDeValidacao` | título nulo mostra a mensagem do serviço, e não a do repositório |
+| `saldoComFracaoDeCentavoAbateOMesmoValorLancado` | saldo de 49,996 recebido com 50,00: `parcela.valor_recebido` igual a `caixa_lancamento.valor` |
 
 ```sh
 docker compose up -d pdv-db
 docker compose run --rm --no-deps pdv-app mvn -Dtest=RecebimentoServiceIntegrationTest test
 ```
 
-Resultado: **4 testes, 0 falhas, 0 erros**.
+Resultado: **6 testes, 0 falhas, 0 erros**.
 
 ## Teste de sistema (E2E) — cadastro de pessoas
 
@@ -180,12 +198,15 @@ Seção 5 do [ENTREGA2.md](ENTREGA2.md#5-sonarqube). A análise "antes" rodou so
 | Esforço | 7h06min | 0 |
 | Print | [antes](../metricas/sonar/RecebimentoService-antes.png) | [depois](../metricas/sonar/RecebimentoService-depois.png) |
 
+A análise "depois" é anterior aos ajustes da revisão do PR e não foi refeita sobre eles.
+
 Com 4 GB de memória no Docker, o SonarQube foi morto por falta de memória (OOM) enquanto `pdv-app` e `selenium` também rodavam. Parar os dois antes da análise resolve.
 
 ## Regressão
 
-- `RecebimentoServiceTest`: 38/38
-- `RecebimentoServiceIntegrationTest`: 4/4
+- `RecebimentoServiceTest`: 42/42
+- `PessoaServiceTest`: 4/4
+- `RecebimentoServiceIntegrationTest`: 6/6
 - `PessoaCadastroE2EIT`: 2/2
 - PIT das três classes configuradas: `BUILD SUCCESS`
-- `mvn test` completo: 163 testes, com 5 failures + 3 errors, todos em `CaixaServiceTest`. As mesmas falhas aparecem no `master` antes deste trabalho (148 testes, 5 + 3), e `CaixaServiceTest` passa 42/42 quando roda sozinho. É interferência entre testes da suíte, fora deste escopo.
+- `mvn test` completo: 173 testes, com 5 failures + 3 errors, todos em `CaixaServiceTest`. As mesmas falhas aparecem no `master` antes deste trabalho (148 testes, 5 + 3), e `CaixaServiceTest` passa 42/42 quando roda sozinho. É interferência entre testes da suíte, fora deste escopo.
