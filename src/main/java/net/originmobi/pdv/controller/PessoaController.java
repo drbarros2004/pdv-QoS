@@ -1,6 +1,5 @@
 package net.originmobi.pdv.controller;
 
-import java.text.ParseException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +64,7 @@ public class PessoaController {
 	}
 
 	@RequestMapping(method = RequestMethod.POST)
-	public @ResponseBody String cadastrar(@RequestParam Map<String, String> request, RedirectAttributes attributes) throws ParseException {
+	public @ResponseBody String cadastrar(@RequestParam Map<String, String> request, RedirectAttributes attributes) {
 		// Pessoa
 		String stCodPessoa = request.get("codigo") != null ? request.get("codigo") : "";
 		String nome = request.get("nome");

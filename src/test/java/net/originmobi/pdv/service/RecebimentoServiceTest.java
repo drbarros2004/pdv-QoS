@@ -155,6 +155,7 @@ public class RecebimentoServiceTest {
         Titulo titulo = titulo("DIN");
         when(recebimentoRepository.findById(COD_RECEBIMENTO)).thenReturn(Optional.of(recebimento));
         when(titulos.busca(COD_TITULO)).thenReturn(Optional.of(titulo));
+        when(receParcelas.parcelasDoReceber(COD_RECEBIMENTO)).thenReturn(parcelasPadrao());
 
         try {
             recebimentos.receber(COD_RECEBIMENTO, 100.01, 0.00, 0.00, COD_TITULO);
@@ -165,7 +166,7 @@ public class RecebimentoServiceTest {
             assertEquals(esperado, obtido);
         }
         verify(recebimentoRepository, never()).save(any(Recebimento.class));
-        verifyZeroInteractions(receParcelas, parcelas, caixas, usuarios, lancamentos, cartaoLancamentos);
+        verifyZeroInteractions(parcelas, caixas, usuarios, lancamentos, cartaoLancamentos);
     }
 
     @Test
@@ -736,17 +737,18 @@ public class RecebimentoServiceTest {
     @Test
     public void testReceberTotalComCentavosArredondados() {
         Recebimento recebimento = recebimentoAberto();
-        recebimento.setValor_total(100.004);
         when(recebimentoRepository.findById(COD_RECEBIMENTO)).thenReturn(Optional.of(recebimento));
         when(titulos.busca(COD_TITULO)).thenReturn(Optional.of(titulo("DIN")));
+        when(receParcelas.parcelasDoReceber(COD_RECEBIMENTO))
+                .thenReturn(Collections.singletonList(parcela(11L, 100.004, pessoa(7L))));
 
         try {
             recebimentos.receber(COD_RECEBIMENTO, 100.01, 0.00, 0.00, COD_TITULO);
-            fail("Era esperado comparar com o total arredondado em centavos");
+            fail("Era esperado comparar com o saldo arredondado em centavos");
         } catch (RuntimeException e) {
             assertEquals("Valor de recebimento é superior aos títulos", e.getMessage());
         }
-        verifyZeroInteractions(receParcelas, parcelas);
+        verifyZeroInteractions(parcelas, caixas, lancamentos, cartaoLancamentos);
     }
 
     @Test
@@ -863,6 +865,20 @@ public class RecebimentoServiceTest {
         verify(parcelas).receber(11L, 50.00, 0.00, 0.00);
         verify(parcelas).receber(12L, 50.00, 0.00, 0.00);
         assertEquals(valorLancadoNoCaixa(), totalAbatido(2), DELTA);
+    }
+
+    @Test
+    public void testReceberRecebimentoAbertoComSomaBruta() {
+        // a versão anterior gravava 49,996 + 49,996 = 99,992, que arredondado dá 99,99 e não os 100,00 das parcelas
+        Recebimento recebimento = recebimentoAberto();
+        recebimento.setValor_total(99.992);
+        Pessoa pessoa = pessoa(7L);
+        prepararRecebimentoEmDinheiro(recebimento, parcela(11L, 49.996, pessoa), parcela(12L, 49.996, pessoa));
+
+        recebimentos.receber(COD_RECEBIMENTO, 100.00, 0.00, 0.00, COD_TITULO);
+
+        assertEquals(100.00, valorLancadoNoCaixa(), DELTA);
+        assertEquals(100.00, totalAbatido(2), DELTA);
     }
 
     @Test

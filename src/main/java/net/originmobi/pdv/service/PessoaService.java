@@ -1,7 +1,6 @@
 package net.originmobi.pdv.service;
 
 import java.sql.Date;
-import java.text.ParseException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -65,8 +64,7 @@ public class PessoaService {
 	@Transactional(readOnly = false, propagation = Propagation.REQUIRED)
 	public String cadastrar(Long codpessoa, String nome, String apelido, String cpfcnpj, String data_nascimento,
 			String observacao, Long codendereco, Long codcidade, String rua, String bairro, String numero, String cep,
-			String referencia, Long codfone, String fone, String tipo, RedirectAttributes attributes)
-			throws ParseException {
+			String referencia, Long codfone, String fone, String tipo, RedirectAttributes attributes) {
 
 		if (codpessoa == 0 && pessoas.findByCpfcnpjContaining(cpfcnpj) != null) {
 			throw new RuntimeException("Já existe uma pessoa cadastrada com este CPF/CNPJ, verifique");
