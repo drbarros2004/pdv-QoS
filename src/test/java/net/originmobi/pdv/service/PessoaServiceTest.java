@@ -8,7 +8,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.Date;
-import java.text.ParseException;
 import java.util.Optional;
 
 import org.junit.Before;
@@ -47,7 +46,7 @@ public class PessoaServiceTest {
     }
 
     @Test
-    public void testCadastrarDataDeNascimentoValida() throws ParseException {
+    public void testCadastrarDataDeNascimentoValida() {
         String obtido = cadastrar("15/01/2000");
 
         assertEquals("Pessoa salva com sucesso", obtido);
@@ -57,21 +56,21 @@ public class PessoaServiceTest {
     }
 
     @Test
-    public void testCadastrarDataDeNascimentoComSufixo() throws ParseException {
+    public void testCadastrarDataDeNascimentoComSufixo() {
         assertDataRejeitada("15/01/2000abc");
     }
 
     @Test
-    public void testCadastrarDataDeNascimentoInexistente() throws ParseException {
+    public void testCadastrarDataDeNascimentoInexistente() {
         assertDataRejeitada("31/02/2000");
     }
 
     @Test
-    public void testCadastrarDataDeNascimentoNula() throws ParseException {
+    public void testCadastrarDataDeNascimentoNula() {
         assertDataRejeitada(null);
     }
 
-    private void assertDataRejeitada(String dataNascimento) throws ParseException {
+    private void assertDataRejeitada(String dataNascimento) {
         try {
             cadastrar(dataNascimento);
             fail("Era esperado rejeitar a data " + dataNascimento);
@@ -81,7 +80,7 @@ public class PessoaServiceTest {
         verify(pessoas, never()).save(any(Pessoa.class));
     }
 
-    private String cadastrar(String dataNascimento) throws ParseException {
+    private String cadastrar(String dataNascimento) {
         return service.cadastrar(0L, "Maria", "Maria", "12345678909", dataNascimento, "", 0L, 1L, "Rua A", "Centro",
                 "10", "20000000", "", 0L, "21999999999", "CELULAR", null);
     }

@@ -178,6 +178,31 @@ public class RecebimentoServiceIntegrationTest {
 		assertEquals(lancado, abatido, 0.000001);
 	}
 
+	@Test
+	public void recebimentoAbertoPelaVersaoAnteriorPodeSerQuitado() {
+		garanteCaixaAberto();
+		jdbc.update("update parcela set valor_total = 49.996, valor_restante = 49.996 where codigo in (?, ?)", parcela1,
+				parcela2);
+		// a versão anterior gravava a soma bruta das parcelas: 49,996 + 49,996 = 99,992
+		long codigo = insere("insert into recebimento (valor_total, data_cadastro, pessoa_codigo) values (99.992, now(), ?)",
+				PESSOA);
+		jdbc.update("insert into recebimento_parcelas (recebimento_cod, parcela_cod) values (?, ?), (?, ?)", codigo,
+				parcela1, codigo, parcela2);
+
+		String mensagem = recebimentoService.receber(codigo, 100.0, 0.0, 0.0, titulo);
+		sincroniza();
+
+		assertEquals("Recebimento realizado com sucesso", mensagem);
+		assertParcela(parcela1, 0.0, 1);
+		assertParcela(parcela2, 0.0, 1);
+		Double abatido = jdbc.queryForObject("select sum(valor_recebido) from parcela where codigo in (?, ?)", Double.class,
+				parcela1, parcela2);
+		Double lancado = jdbc.queryForObject("select valor from caixa_lancamento where recebimento_codigo = ?",
+				Double.class, codigo);
+		assertEquals(100.0, lancado, 0.000001);
+		assertEquals(lancado, abatido, 0.000001);
+	}
+
 	private void assertParcela(long codigo, double restante, int quitado) {
 		Map<String, Object> parcela = jdbc.queryForMap("select valor_restante, quitado from parcela where codigo = ?", codigo);
 		assertEquals(restante, ((Number) parcela.get("valor_restante")).doubleValue(), 0.001);

@@ -111,9 +111,6 @@ public class RecebimentoService {
 		// daqui em diante só se usa o valor em centavos: na validação, na quitação e no lançamento
 		Double valor = emCentavos(vlrecebido);
 
-		if (valor > emCentavos(recebimento.getValor_total()))
-			throw new IllegalArgumentException("Valor de recebimento é superior aos títulos");
-
 		List<Parcela> listParcelas = receParcelas.parcelasDoReceber(codreceber);
 
 		if (listParcelas.isEmpty())
@@ -122,7 +119,8 @@ public class RecebimentoService {
 		if (valor <= 0.0)
 			throw new IllegalArgumentException("Valor de recebimento inválido");
 
-		// o saldo das parcelas pode ter caído depois da abertura do recebimento
+		// o limite é o saldo atual das parcelas, e não o total gravado na abertura: o saldo pode ter caído depois dela,
+		// e recebimentos antigos gravaram a soma bruta, sem arredondar cada parcela
 		if (valor > saldoDasParcelas(listParcelas))
 			throw new IllegalArgumentException("Valor de recebimento é superior aos títulos");
 

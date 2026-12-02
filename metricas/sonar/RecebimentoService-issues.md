@@ -1,6 +1,6 @@
 # SonarQube: issues da RecebimentoService
 
-Anotações para o relatório de inspeção (#75, #101). SonarQube Community Build 26.9, modo MQR, perfil "Sonar way". Análise "antes" em 28/11/2026 às 01:14 UTC, sobre o código original, e "depois" às 01:32 UTC.
+Anotações para o relatório de inspeção (#75, #101). SonarQube Community Build 26.9, modo MQR, perfil "Sonar way". Análise "antes" em 28/11/2026 às 01:14 UTC, sobre o código original, e "depois" às 01:32 UTC, refeita em 02/12/2026 às 17:25 UTC sobre o código com os ajustes da revisão do PR #96, em uma instância nova da mesma versão. O resultado foi o mesmo: 0 issues. O print "depois" é dessa última análise.
 
 Prints: [antes](RecebimentoService-antes.png), [depois](RecebimentoService-depois.png).
 
@@ -49,4 +49,4 @@ As linhas são as do arquivo antes da correção.
 | 32 | 212 | Substitua este uso de System.out por um logger. | java:S106 | Manutenibilidade (média) | Adaptabilidade | bad-practice, cert | 10min | Corrigida | Removido; a causa vai junto na exceção |
 | 33 | 213 | (igual à 10) | java:S112 | Manutenibilidade (média) | Intencionalidade | cwe, error-handling, cert | 20min | Corrigida | `IllegalStateException` com a causa original |
 
-Além das issues do Sonar, a correção trata a #104: o valor recebido também é comparado com o saldo atual das parcelas, e não só com o total gravado na abertura.
+Além das issues do Sonar, a correção trata a #104: o valor recebido é comparado com o saldo atual das parcelas, e não com o total gravado na abertura.
