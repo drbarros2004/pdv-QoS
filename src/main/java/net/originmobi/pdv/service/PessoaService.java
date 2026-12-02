@@ -2,8 +2,10 @@ package net.originmobi.pdv.service;
 
 import java.sql.Date;
 import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +26,10 @@ import net.originmobi.pdv.repository.PessoaRepository;
 
 @Service
 public class PessoaService {
+
+	// LocalDate.parse exige que a entrada inteira siga o formato; SimpleDateFormat.parse ignora o que sobra no fim
+	private static final DateTimeFormatter FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+			.withResolverStyle(ResolverStyle.STRICT);
 
 	@Autowired
 	private PessoaRepository pessoas;
@@ -104,12 +110,10 @@ public class PessoaService {
 		pessoa.setApelido(apelido);
 		pessoa.setCpfcnpj(cpfcnpj);
 
-		SimpleDateFormat formata = new SimpleDateFormat("dd/MM/yyyy");
-		formata.setLenient(false);
 		Date dataNascimento;
 		try {
-			dataNascimento = new Date(formata.parse(data_nascimento).getTime());
-		} catch (ParseException | NullPointerException e) {
+			dataNascimento = Date.valueOf(LocalDate.parse(data_nascimento, FORMATO_DATA));
+		} catch (DateTimeParseException | NullPointerException e) {
 			throw new RuntimeException("Data de nascimento inválida, informe no formato dd/mm/aaaa");
 		}
 		pessoa.setData_nascimento(dataNascimento);

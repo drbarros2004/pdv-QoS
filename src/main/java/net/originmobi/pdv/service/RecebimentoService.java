@@ -61,7 +61,6 @@ public class RecebimentoService {
 		List<Parcela> lista = new ArrayList<>();
 
 		DataAtual dataAtual = new DataAtual();
-		Double vlTotal = 0.0;
 
 		for (int i = 0; i < arrayParcelas.length; i++) {
 			Parcela parcela = parcelas.busca(Long.decode(arrayParcelas[i]));
@@ -74,13 +73,12 @@ public class RecebimentoService {
 						"A parcela " + parcela.getCodigo() + " não pertence ao cliente selecionado");
 
 			lista.add(parcela);
-			vlTotal = vlTotal + parcela.getValor_restante();
 		}
 
 		Pessoa pessoa = pessoas.buscaPessoa(codpes)
 				.orElseThrow(() -> new IllegalArgumentException("Cliente não encontrado"));
 
-		Recebimento recebimento = new Recebimento(vlTotal, dataAtual.dataAtualTimeStamp(), pessoa, lista);
+		Recebimento recebimento = new Recebimento(saldoDasParcelas(lista), dataAtual.dataAtualTimeStamp(), pessoa, lista);
 
 		try {
 			recebimentos.save(recebimento);
@@ -93,11 +91,12 @@ public class RecebimentoService {
 
 	@Transactional(readOnly = false, propagation = Propagation.REQUIRED)
 	public String receber(Long codreceber, Double vlrecebido, Double vlacrescimo, Double vldesconto, Long codtitulo) {
-		Optional<Recebimento> recebimentoOptional = recebimentos.findById(codreceber);
-		Optional<Titulo> tituloOptional = titulos.busca(codtitulo);
-
+		// o repositório rejeita id nulo, então o título é validado antes da busca
 		if (codtitulo == null || codtitulo == 0)
 			throw new IllegalArgumentException("Selecione um título para realizar o recebimento");
+
+		Optional<Recebimento> recebimentoOptional = recebimentos.findById(codreceber);
+		Optional<Titulo> tituloOptional = titulos.busca(codtitulo);
 
 		Recebimento recebimento = recebimentoOptional
 				.orElseThrow(() -> new IllegalArgumentException("Recebimento não encontrado"));
@@ -109,7 +108,10 @@ public class RecebimentoService {
 		// vincula o titulo ao recebimento
 		recebimento.setTitulo(titulo);
 
-		if (vlrecebido > emCentavos(recebimento.getValor_total()))
+		// daqui em diante só se usa o valor em centavos: na validação, na quitação e no lançamento
+		Double valor = emCentavos(vlrecebido);
+
+		if (valor > emCentavos(recebimento.getValor_total()))
 			throw new IllegalArgumentException("Valor de recebimento é superior aos títulos");
 
 		List<Parcela> listParcelas = receParcelas.parcelasDoReceber(codreceber);
@@ -117,11 +119,11 @@ public class RecebimentoService {
 		if (listParcelas.isEmpty())
 			throw new IllegalStateException("Recebimento não possue parcelas");
 
-		if (vlrecebido <= 0.0)
+		if (valor <= 0.0)
 			throw new IllegalArgumentException("Valor de recebimento inválido");
 
 		// o saldo das parcelas pode ter caído depois da abertura do recebimento
-		if (vlrecebido > emCentavos(saldoDasParcelas(listParcelas)))
+		if (valor > saldoDasParcelas(listParcelas))
 			throw new IllegalArgumentException("Valor de recebimento é superior aos títulos");
 
 		boolean cartao = isCartao(titulo);
@@ -130,19 +132,19 @@ public class RecebimentoService {
 		Caixa caixa = cartao ? null
 				: caixas.caixaAberto().orElseThrow(() -> new IllegalStateException("Nenhum caixa aberto"));
 
-		quitaParcelas(listParcelas, vlrecebido);
+		quitaParcelas(listParcelas, valor);
 
 		Usuario usuario = usuarios.buscaUsuario(new Aplicacao().getUsuarioAtual());
 
 		if (cartao)
-			cartaoLancamentos.lancamento(vlrecebido, tituloOptional);
+			cartaoLancamentos.lancamento(valor, tituloOptional);
 		else
-			lancaNoCaixa(recebimento, vlrecebido, caixa, usuario);
+			lancaNoCaixa(recebimento, valor, caixa, usuario);
 
 		try {
 			DataAtual dataAtual = new DataAtual();
 
-			recebimento.setValor_recebido(vlrecebido);
+			recebimento.setValor_recebido(valor);
 			recebimento.setValor_acrescimo(vlacrescimo);
 			recebimento.setValor_desconto(vldesconto);
 			recebimento.setData_processamento(dataAtual.dataAtualTimeStamp());
@@ -160,11 +162,12 @@ public class RecebimentoService {
 		return Double.valueOf(formata.format(valor).replace(",", "."));
 	}
 
+	// cada parcela é arredondada antes da soma, porque é em centavos que ela será abatida
 	private static Double saldoDasParcelas(List<Parcela> listParcelas) {
 		Double saldo = 0.0;
 		for (Parcela parcela : listParcelas)
-			saldo = saldo + parcela.getValor_restante();
-		return saldo;
+			saldo = saldo + emCentavos(parcela.getValor_restante());
+		return emCentavos(saldo);
 	}
 
 	private static boolean isCartao(Titulo titulo) {
@@ -179,9 +182,8 @@ public class RecebimentoService {
 		for (int i = 0; i < listParcelas.size() && restante > 0; i++) {
 			Parcela parcela = listParcelas.get(i);
 
-			Double vlsobra = Math.max(restante - parcela.getValor_restante(), 0);
-			Double vlquitado = restante - vlsobra;
-			restante = vlsobra;
+			Double vlquitado = Math.min(restante, emCentavos(parcela.getValor_restante()));
+			restante = emCentavos(restante - vlquitado);
 
 			try {
 				parcelas.receber(parcela.getCodigo(), vlquitado, 0.00, 0.00);

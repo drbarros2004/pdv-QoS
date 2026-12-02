@@ -149,6 +149,35 @@ public class RecebimentoServiceIntegrationTest {
 		assertParcela(parcela1, 60.0, 0);
 	}
 
+	@Test
+	public void tituloNuloMostraAMensagemDeValidacao() {
+		String codigo = recebimentoService.abrirRecebimento(PESSOA, new String[] { Long.toString(parcela1) });
+
+		try {
+			recebimentoService.receber(Long.valueOf(codigo), 60.0, 0.0, 0.0, null);
+			fail("Era esperado rejeitar o título nulo");
+		} catch (RuntimeException e) {
+			assertEquals("Selecione um título para realizar o recebimento", e.getMessage());
+		}
+	}
+
+	@Test
+	public void saldoComFracaoDeCentavoAbateOMesmoValorLancado() {
+		garanteCaixaAberto();
+		jdbc.update("update parcela set valor_total = 49.996, valor_restante = 49.996 where codigo = ?", parcela1);
+
+		String codigo = recebimentoService.abrirRecebimento(PESSOA, new String[] { Long.toString(parcela1) });
+		recebimentoService.receber(Long.valueOf(codigo), 50.0, 0.0, 0.0, titulo);
+		sincroniza();
+
+		assertParcela(parcela1, 0.0, 1);
+		Double abatido = jdbc.queryForObject("select valor_recebido from parcela where codigo = ?", Double.class, parcela1);
+		Double lancado = jdbc.queryForObject("select valor from caixa_lancamento where recebimento_codigo = ?",
+				Double.class, Long.valueOf(codigo));
+		assertEquals(50.0, lancado, 0.000001);
+		assertEquals(lancado, abatido, 0.000001);
+	}
+
 	private void assertParcela(long codigo, double restante, int quitado) {
 		Map<String, Object> parcela = jdbc.queryForMap("select valor_restante, quitado from parcela where codigo = ?", codigo);
 		assertEquals(restante, ((Number) parcela.get("valor_restante")).doubleValue(), 0.001);

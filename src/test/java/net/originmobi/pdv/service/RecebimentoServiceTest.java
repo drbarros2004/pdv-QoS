@@ -10,6 +10,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyZeroInteractions;
 import static org.mockito.Mockito.when;
@@ -102,9 +103,6 @@ public class RecebimentoServiceTest {
 
     @Test
     public void testReceberTituloZero() {
-        when(recebimentoRepository.findById(COD_RECEBIMENTO)).thenReturn(Optional.of(recebimentoAberto()));
-        when(titulos.busca(0L)).thenReturn(Optional.<Titulo>empty());
-
         try {
             recebimentos.receber(COD_RECEBIMENTO, 50.00, 0.00, 0.00, 0L);
             fail("Era esperado rejeitar o título zero");
@@ -113,9 +111,7 @@ public class RecebimentoServiceTest {
             String esperado = "Selecione um título para realizar o recebimento";
             assertEquals(esperado, obtido);
         }
-        verify(recebimentoRepository).findById(COD_RECEBIMENTO);
-        verify(titulos).busca(0L);
-        verifyZeroInteractions(receParcelas, parcelas, caixas, usuarios, lancamentos, cartaoLancamentos);
+        verifyZeroInteractions(titulos, receParcelas, parcelas, caixas, usuarios, lancamentos, cartaoLancamentos);
         verify(recebimentoRepository, never()).save(any(Recebimento.class));
     }
 
@@ -130,7 +126,7 @@ public class RecebimentoServiceTest {
             String esperado = "Selecione um título para realizar o recebimento";
             assertEquals(esperado, obtido);
         }
-        verifyZeroInteractions(receParcelas, parcelas, caixas, usuarios, lancamentos, cartaoLancamentos);
+        verifyZeroInteractions(titulos, receParcelas, parcelas, caixas, usuarios, lancamentos, cartaoLancamentos);
         verify(recebimentoRepository, never()).save(any(Recebimento.class));
     }
 
@@ -840,6 +836,86 @@ public class RecebimentoServiceTest {
             assertEquals("Parcela 12 já esta quitada, verifique.", e.getMessage());
         }
         verifyZeroInteractions(recebimentoRepository, pessoas);
+    }
+
+    @Test
+    public void testReceberTotalAbatidoIgualAoValorLancado() {
+        // saldo bruto 49,996 vale 50,00 em centavos: o que é aceito, abatido e lançado tem que ser o mesmo valor
+        Recebimento recebimento = recebimentoAberto();
+        recebimento.setValor_total(49.996);
+        prepararRecebimentoEmDinheiro(recebimento, parcela(11L, 49.996, pessoa(7L)));
+
+        recebimentos.receber(COD_RECEBIMENTO, 50.00, 0.00, 0.00, COD_TITULO);
+
+        assertEquals(50.00, valorLancadoNoCaixa(), DELTA);
+        assertEquals(valorLancadoNoCaixa(), totalAbatido(1), DELTA);
+        assertEquals(50.00, recebimento.getValor_recebido(), DELTA);
+    }
+
+    @Test
+    public void testReceberVariasParcelasComFracaoDeCentavo() {
+        Recebimento recebimento = recebimentoAberto();
+        Pessoa pessoa = pessoa(7L);
+        prepararRecebimentoEmDinheiro(recebimento, parcela(11L, 49.996, pessoa), parcela(12L, 49.996, pessoa));
+
+        recebimentos.receber(COD_RECEBIMENTO, 100.00, 0.00, 0.00, COD_TITULO);
+
+        verify(parcelas).receber(11L, 50.00, 0.00, 0.00);
+        verify(parcelas).receber(12L, 50.00, 0.00, 0.00);
+        assertEquals(valorLancadoNoCaixa(), totalAbatido(2), DELTA);
+    }
+
+    @Test
+    public void testReceberValorRecebidoComFracaoDeCentavo() {
+        Recebimento recebimento = recebimentoAberto();
+        prepararRecebimentoEmDinheiro(recebimento, parcela(11L, 100.00, pessoa(7L)));
+
+        recebimentos.receber(COD_RECEBIMENTO, 30.004, 0.00, 0.00, COD_TITULO);
+
+        assertEquals(30.00, valorLancadoNoCaixa(), DELTA);
+        assertEquals(30.00, totalAbatido(1), DELTA);
+        assertEquals(30.00, recebimento.getValor_recebido(), DELTA);
+    }
+
+    @Test
+    public void testAbrirRecebimentoSomaParcelasEmCentavos() {
+        // 3 x 33,334 = 100,002, mas só dá para abater 33,33 de cada parcela
+        Pessoa pessoa = pessoa(7L);
+        when(parcelas.busca(11L)).thenReturn(parcela(11L, 33.334, pessoa));
+        when(parcelas.busca(12L)).thenReturn(parcela(12L, 33.334, pessoa));
+        when(parcelas.busca(13L)).thenReturn(parcela(13L, 33.334, pessoa));
+        when(pessoas.buscaPessoa(7L)).thenReturn(Optional.of(pessoa));
+        doAnswer(invocacao -> {
+            Recebimento recebimento = invocacao.getArgument(0);
+            recebimento.setCodigo(22L);
+            return recebimento;
+        }).when(recebimentoRepository).save(any(Recebimento.class));
+
+        recebimentos.abrirRecebimento(7L, new String[] { "11", "12", "13" });
+
+        ArgumentCaptor<Recebimento> captor = ArgumentCaptor.forClass(Recebimento.class);
+        verify(recebimentoRepository).save(captor.capture());
+        assertEquals(99.99, captor.getValue().getValor_total(), DELTA);
+    }
+
+    private void prepararRecebimentoEmDinheiro(Recebimento recebimento, Parcela... lista) {
+        when(recebimentoRepository.findById(COD_RECEBIMENTO)).thenReturn(Optional.of(recebimento));
+        when(titulos.busca(COD_TITULO)).thenReturn(Optional.of(titulo("DIN")));
+        when(receParcelas.parcelasDoReceber(COD_RECEBIMENTO)).thenReturn(Arrays.asList(lista));
+        when(usuarios.buscaUsuario("usuarioTeste")).thenReturn(usuario());
+        when(caixas.caixaAberto()).thenReturn(Optional.of(new Caixa()));
+    }
+
+    private double valorLancadoNoCaixa() {
+        ArgumentCaptor<CaixaLancamento> captor = ArgumentCaptor.forClass(CaixaLancamento.class);
+        verify(lancamentos).lancamento(captor.capture());
+        return captor.getValue().getValor();
+    }
+
+    private double totalAbatido(int quantidadeDeParcelas) {
+        ArgumentCaptor<Double> captor = ArgumentCaptor.forClass(Double.class);
+        verify(parcelas, times(quantidadeDeParcelas)).receber(any(Long.class), captor.capture(), eq(0.00), eq(0.00));
+        return captor.getAllValues().stream().mapToDouble(Double::doubleValue).sum();
     }
 
     private Recebimento recebimentoAberto() {
