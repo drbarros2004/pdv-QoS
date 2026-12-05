@@ -1,6 +1,6 @@
 # SonarQube: issues da RecebimentoService
 
-Anotações para o relatório de inspeção (#75, #101). SonarQube Community Build 26.9, modo MQR, perfil "Sonar way". Análise "antes" em 28/11/2026 às 01:14 UTC, sobre o código original, e "depois" às 01:32 UTC, refeita em 02/12/2026 às 17:25 UTC sobre o código com os ajustes da revisão do PR #96, em uma instância nova da mesma versão. O resultado foi o mesmo: 0 issues. O print "depois" é dessa última análise.
+Anotações para o relatório de inspeção (#75, #101). SonarQube Community Build 26.9, modo MQR, perfil "Sonar way". Análise "antes" em 28/11/2026 às 01:14 UTC, sobre o código original, e "depois" às 01:32 UTC, refeita em 02/12/2026 às 17:25 UTC sobre o código com os ajustes da revisão do PR #96, em uma instância nova da mesma versão, e de novo em 05/12/2026 às 02:41 UTC sobre o código final. O resultado foi sempre o mesmo: 0 issues. O print "depois" é dessa última análise, com o filtro File aberto na RecebimentoService.
 
 Prints: [antes](RecebimentoService-antes.png), [depois](RecebimentoService-depois.png).
 
