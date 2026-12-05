@@ -30,6 +30,8 @@ public class PessoaService {
 	private static final DateTimeFormatter FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/uuuu")
 			.withResolverStyle(ResolverStyle.STRICT);
 
+	private static final String DATA_INVALIDA = "Data de nascimento inválida, informe no formato dd/mm/aaaa";
+
 	@Autowired
 	private PessoaRepository pessoas;
 
@@ -70,6 +72,9 @@ public class PessoaService {
 			throw new RuntimeException("Já existe uma pessoa cadastrada com este CPF/CNPJ, verifique");
 		}
 
+		// valida antes de gravar endereço e telefone
+		Date dataNascimento = converteDataNascimento(data_nascimento);
+
 		// Endereço
 		Optional<Cidade> cidade = cidades.busca(codcidade);
 
@@ -108,12 +113,6 @@ public class PessoaService {
 		pessoa.setApelido(apelido);
 		pessoa.setCpfcnpj(cpfcnpj);
 
-		Date dataNascimento;
-		try {
-			dataNascimento = Date.valueOf(LocalDate.parse(data_nascimento, FORMATO_DATA));
-		} catch (DateTimeParseException | NullPointerException e) {
-			throw new RuntimeException("Data de nascimento inválida, informe no formato dd/mm/aaaa");
-		}
 		pessoa.setData_nascimento(dataNascimento);
 		pessoa.setObservacao(observacao);
 		pessoa.setData_cadastro(Date.valueOf(dataAtual));
@@ -131,6 +130,16 @@ public class PessoaService {
 		}
 
 		return "Pessoa salva com sucesso";
+	}
+
+	private static Date converteDataNascimento(String dataNascimento) {
+		if (dataNascimento == null)
+			throw new IllegalArgumentException(DATA_INVALIDA);
+		try {
+			return Date.valueOf(LocalDate.parse(dataNascimento, FORMATO_DATA));
+		} catch (DateTimeParseException e) {
+			throw new IllegalArgumentException(DATA_INVALIDA, e);
+		}
 	}
 
 }

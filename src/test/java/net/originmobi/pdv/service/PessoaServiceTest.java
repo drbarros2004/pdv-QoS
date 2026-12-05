@@ -5,12 +5,12 @@ import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyZeroInteractions;
 import static org.mockito.Mockito.when;
 
 import java.sql.Date;
 import java.util.Optional;
 
-import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
@@ -40,16 +40,14 @@ public class PessoaServiceTest {
     @Mock
     private TelefoneService telefones;
 
-    @Before
-    public void preparar() {
-        when(cidades.busca(1L)).thenReturn(Optional.of(new Cidade()));
-    }
-
     @Test
     public void testCadastrarDataDeNascimentoValida() {
+        when(cidades.busca(1L)).thenReturn(Optional.of(new Cidade()));
+
         String obtido = cadastrar("15/01/2000");
 
-        assertEquals("Pessoa salva com sucesso", obtido);
+        String esperado = "Pessoa salva com sucesso";
+        assertEquals(esperado, obtido);
         ArgumentCaptor<Pessoa> captor = ArgumentCaptor.forClass(Pessoa.class);
         verify(pessoas).save(captor.capture());
         assertEquals(Date.valueOf("2000-01-15"), captor.getValue().getData_nascimento());
@@ -74,10 +72,13 @@ public class PessoaServiceTest {
         try {
             cadastrar(dataNascimento);
             fail("Era esperado rejeitar a data " + dataNascimento);
-        } catch (RuntimeException e) {
-            assertEquals("Data de nascimento inválida, informe no formato dd/mm/aaaa", e.getMessage());
+        } catch (IllegalArgumentException e) {
+            String obtido = e.getMessage();
+            String esperado = "Data de nascimento inválida, informe no formato dd/mm/aaaa";
+            assertEquals(esperado, obtido);
         }
         verify(pessoas, never()).save(any(Pessoa.class));
+        verifyZeroInteractions(cidades, enderecos, telefones);
     }
 
     private String cadastrar(String dataNascimento) {
