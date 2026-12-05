@@ -110,6 +110,4 @@ Resultado atual de `VendaService`: 28 testes unitários verdes, 38/38 branches (
 
 ## 8. Resultado individual — Bernardo / RecebimentoService
 
-Testes unitários, técnicas funcional, estrutural e baseada em defeitos, integração e E2E do cadastro de pessoas estão em [ROADMAP_ENTREGA2_BERNARDO.md](ROADMAP_ENTREGA2_BERNARDO.md).
-
 Resultado atual de `RecebimentoService`: 43 testes unitários verdes, 34/34 branches (100%), 7 testes de integração verdes, 2 E2E Selenium verdes, 98% de mutation score no PIT e SonarQube de 33 issues para 0. Defeitos #13, #14, #27, #102, #103 e #104 corrigidos.
