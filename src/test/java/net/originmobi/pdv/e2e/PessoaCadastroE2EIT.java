@@ -56,10 +56,13 @@ public class PessoaCadastroE2EIT {
 
 	@After
 	public void fecharNavegador() throws Exception {
-		if (driver != null)
-			driver.quit();
-		for (String cpf : cpfsCriados)
-			limpa(cpf);
+		try {
+			if (driver != null)
+				driver.quit();
+		} finally {
+			for (String cpf : cpfsCriados)
+				limpa(cpf);
+		}
 	}
 
 	@Test

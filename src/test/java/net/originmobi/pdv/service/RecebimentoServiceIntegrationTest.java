@@ -3,7 +3,6 @@ package net.originmobi.pdv.service;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
-import static org.junit.Assume.assumeTrue;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
@@ -131,9 +130,8 @@ public class RecebimentoServiceIntegrationTest {
 
 	@Test
 	public void recebimentoEmDinheiroSemCaixaAbertoNaoQuitaParcelas() {
-		Integer abertos = jdbc.queryForObject(
-				"select count(*) from caixa where tipo = 'CAIXA' and data_fechamento is null", Integer.class);
-		assumeTrue("Cenário exige banco sem caixa aberto", abertos == 0);
+		// fecha os caixas abertos só dentro da transação do teste; o rollback desfaz no fim
+		jdbc.update("update caixa set data_fechamento = now() where tipo = 'CAIXA' and data_fechamento is null");
 
 		String codigo = recebimentoService.abrirRecebimento(PESSOA, new String[] { Long.toString(parcela1) });
 

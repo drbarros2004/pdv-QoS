@@ -547,7 +547,9 @@ public class RecebimentoServiceTest {
         assertNotSame(codpes, pessoa.getCodigo());
         String obtido = recebimentos.abrirRecebimento(codpes, new String[] { "11" });
 
-        assertEquals("21", obtido);
+        String esperado = "21";
+
+        assertEquals(esperado, obtido);
         ArgumentCaptor<Recebimento> captor = ArgumentCaptor.forClass(Recebimento.class);
         verify(recebimentoRepository).save(captor.capture());
         assertEquals(30.00, captor.getValue().getValor_total(), DELTA);
@@ -699,7 +701,9 @@ public class RecebimentoServiceTest {
 
         String obtido = recebimentos.receber(COD_RECEBIMENTO, 40.00, 1.00, 3.00, COD_TITULO);
 
-        assertEquals("Recebimento realizado com sucesso", obtido);
+        String esperado = "Recebimento realizado com sucesso";
+
+        assertEquals(esperado, obtido);
         verify(parcelas).receber(11L, 40.00, 0.00, 0.00);
         verify(cartaoLancamentos).lancamento(40.00, Optional.of(titulo));
         verifyZeroInteractions(caixas, lancamentos);
@@ -724,7 +728,9 @@ public class RecebimentoServiceTest {
 
         String obtido = recebimentos.receber(COD_RECEBIMENTO, 0.01, 0.00, 0.00, COD_TITULO);
 
-        assertEquals("Recebimento realizado com sucesso", obtido);
+        String esperado = "Recebimento realizado com sucesso";
+
+        assertEquals(esperado, obtido);
         verify(parcelas).receber(11L, 0.01, 0.00, 0.00);
         verify(parcelas, never()).receber(eq(12L), any(Double.class), any(Double.class), any(Double.class));
     }
@@ -741,7 +747,9 @@ public class RecebimentoServiceTest {
             recebimentos.receber(COD_RECEBIMENTO, 100.01, 0.00, 0.00, COD_TITULO);
             fail("Era esperado comparar com o saldo arredondado em centavos");
         } catch (RuntimeException e) {
-            assertEquals("Valor de recebimento é superior aos títulos", e.getMessage());
+            String obtido = e.getMessage();
+            String esperado = "Valor de recebimento é superior aos títulos";
+            assertEquals(esperado, obtido);
         }
         verifyZeroInteractions(parcelas, caixas, lancamentos, cartaoLancamentos);
     }
@@ -812,7 +820,9 @@ public class RecebimentoServiceTest {
             recebimentos.abrirRecebimento(7L, new String[] { "11" });
             fail("Era esperado rejeitar o cliente inexistente");
         } catch (RuntimeException e) {
-            assertEquals("Cliente não encontrado", e.getMessage());
+            String obtido = e.getMessage();
+            String esperado = "Cliente não encontrado";
+            assertEquals(esperado, obtido);
         }
         verifyZeroInteractions(recebimentoRepository);
     }
@@ -829,7 +839,9 @@ public class RecebimentoServiceTest {
             recebimentos.abrirRecebimento(7L, new String[] { "11", "12" });
             fail("Era esperado rejeitar a segunda parcela quitada");
         } catch (RuntimeException e) {
-            assertEquals("Parcela 12 já esta quitada, verifique.", e.getMessage());
+            String obtido = e.getMessage();
+            String esperado = "Parcela 12 já esta quitada, verifique.";
+            assertEquals(esperado, obtido);
         }
         verifyZeroInteractions(recebimentoRepository, pessoas);
     }
