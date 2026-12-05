@@ -290,3 +290,31 @@ O valor recebido e o saldo de cada parcela são arredondados em centavos antes d
 #### Fora das classes: `vlacrescimo` e `vldesconto`
 
 `receber` também recebe acréscimo e desconto, mas eles não entram nas classes de equivalência porque hoje não mudam nenhum resultado observável: só são gravados no recebimento (`setValor_acrescimo` e `setValor_desconto`). A quitação chama `parcelas.receber` com `0.00, 0.00` e o lançamento usa só `vlrecebido`. Também não há validação, então um desconto negativo é aceito. O único teste que passa valores diferentes de zero (`testReceberCartaoNaoConsultaCaixa`, com acréscimo 1,00 e desconto 3,00) confere que eles são gravados no recebimento e não alteram a quitação (`parcelas.receber(11, 40.00, 0.00, 0.00)`) nem o lançamento (40,00). Se a regra de acréscimo e desconto for implementada, eles passam a ter classes próprias (`>= 0` válido, negativo inválido).
+
+## 10. Resultado individual — Daniel / CaixaService
+
+Resultado atual de `CaixaService`: 42 testes unitários verdes (28 na Entrega 1), 50/50 branches (100%), 89% de mutation score no PIT, 8 testes de integração e 2 E2E verdes, e SonarQube de 22 issues para 1. Defeitos #21, #22, #23 e #84 corrigidos.
+
+Testes: [unitários](../src/test/java/net/originmobi/pdv/service/CaixaServiceTest.java), [integração](../src/test/java/net/originmobi/pdv/service/CaixaServiceIntegrationTest.java) e [E2E](../src/test/java/net/originmobi/pdv/e2e/CaixaAberturaFechamentoE2EIT.java). Técnica funcional na [aba da CaixaService no Docs](https://docs.google.com/document/d/1g6ThHrFp_ZEq-zdRC6SmPyf9lSO61XXI3qR9TqQM0Ts/edit?tab=t.bcg3dic5axfs). Issues do SonarQube em [CaixaService-issues.md](../metricas/sonar/CaixaService/CaixaService-issues.md).
+
+### 10.1. Técnicas estrutural e baseada em defeitos
+
+Branches do JaCoCo (todas-arestas) e Mutation Coverage do PIT, com os mutadores padrão e sem tirar nenhum mutante da conta.
+
+| Momento | Branches | Mutantes mortos |
+|---|---|---|
+| Linha de base (A5) | 0/44 (0%) | — |
+| Fim da Entrega 1 (`fc0c852`) | 41/44 (93,2%) | 47/54 (87%) |
+| Agora | 50/50 (100%) | 57/64 (89%) |
+
+Os branches passaram de 44 para 50 com as validações da correção dos defeitos #22, #23 e #84. Nenhum mutante sobrevive: os 7 não mortos são `NO_COVERAGE`, em métodos que só repassam a chamada ao repository (`listaTodos`, `busca`, `caixaAberto` etc.) e que nenhum teste unitário chama. Com mock, esse teste só conferiria o próprio mock.
+
+### 10.2. Integração e sistema
+
+O teste de integração usa o MySQL do Docker para o que o mock não alcança: o trigger que atualiza o saldo do caixa a cada lançamento, a consulta real de caixa aberto e a senha conferida pelo BCrypt contra o hash do banco. O E2E abre um caixa com R$ 100,00 pela tela, fecha pelo modal de senha e confere a tela e o banco; o segundo teste confere que senha errada não fecha o caixa.
+
+```sh
+docker compose run --rm pdv-app mvn test -Dtest=CaixaServiceIntegrationTest
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d pdv-app selenium
+docker compose -f docker-compose.yml -f docker-compose.e2e.yml run --rm --no-deps pdv-app mvn test -Dtest=CaixaAberturaFechamentoE2EIT
+```
