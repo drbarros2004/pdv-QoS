@@ -129,7 +129,6 @@ public class RecebimentoServiceIntegrationTest {
 		}
 	}
 
-	// teste que exercita o comportamento esperado, mas falha hoje (issue associada: #103)
 	@Test
 	public void recebimentoEmDinheiroSemCaixaAbertoNaoQuitaParcelas() {
 		Integer abertos = jdbc.queryForObject(

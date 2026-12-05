@@ -62,7 +62,6 @@ public class PessoaCadastroE2EIT {
 			limpa(cpf);
 	}
 
-	// teste que exercita o comportamento esperado, mas falha hoje (issue associada: #27)
 	@Test
 	public void cadastraPessoaPelaInterface() throws Exception {
 		String cpf = cpfUnico();

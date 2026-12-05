@@ -115,7 +115,6 @@ public class RecebimentoServiceTest {
         verify(recebimentoRepository, never()).save(any(Recebimento.class));
     }
 
-    // teste que exercita o comportamento esperado, mas falha hoje (issue associada: #13)
     @Test
     public void testReceberTituloNulo() {
         try {
@@ -531,7 +530,6 @@ public class RecebimentoServiceTest {
         verifyZeroInteractions(recebimentoRepository, pessoas);
     }
 
-    // teste que exercita o comportamento esperado, mas falha hoje (issue associada: #14)
     @Test
     @SuppressWarnings("removal")
     public void testAbrirRecebimentoMesmoClienteIdsDistintos() {
@@ -637,7 +635,6 @@ public class RecebimentoServiceTest {
 
     // Entrega 2: casos novos das técnicas funcional, estrutural e baseada em defeitos
 
-    // teste que exercita o comportamento esperado, mas falha hoje (issue associada: #102)
     @Test
     public void testReceberRecebimentoInexistente() {
         when(recebimentoRepository.findById(COD_RECEBIMENTO)).thenReturn(Optional.<Recebimento>empty());
@@ -654,7 +651,6 @@ public class RecebimentoServiceTest {
         verify(recebimentoRepository, never()).save(any(Recebimento.class));
     }
 
-    // teste que exercita o comportamento esperado, mas falha hoje (issue associada: #102)
     @Test
     public void testReceberTituloInexistente() {
         when(recebimentoRepository.findById(COD_RECEBIMENTO)).thenReturn(Optional.of(recebimentoAberto()));
@@ -672,7 +668,6 @@ public class RecebimentoServiceTest {
         verify(recebimentoRepository, never()).save(any(Recebimento.class));
     }
 
-    // teste que exercita o comportamento esperado, mas falha hoje (issue associada: #103)
     @Test
     public void testReceberDinheiroSemCaixaAberto() {
         Recebimento recebimento = recebimentoAberto();
@@ -785,7 +780,6 @@ public class RecebimentoServiceTest {
         ordem.verify(parcelas).receber(12L, 70.00, 0.00, 0.00);
     }
 
-    // teste que exercita o comportamento esperado, mas falha hoje (issue associada: #104)
     @Test
     public void testReceberValorMaiorQueSaldoDasParcelas() {
         // o total do recebimento é fixado na abertura; se a parcela for abatida depois, o saldo fica menor que o total
